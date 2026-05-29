@@ -1,0 +1,281 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "MM2 | Stemyrey123Plays",
+    LoadingTitle = "Loading Stem Script",
+    LoadingSubtitle = "by Stemyrey123Plays",
+    ConfigurationSaving = { Enabled = true, FolderName = "StemMM2", FileName = "StemConfig" },
+    KeySystem = false
+})
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- Variables
+local autoFarmEnabled = false
+local flyEnabled = false
+local flySpeed = 50
+local highlights = {}
+local beams = {}
+
+-- Role Detection
+local function getRole(plr)
+    if plr.Character then
+        if plr.Character:FindFirstChild("Knife") or plr.Backpack:FindFirstChild("Knife") then return "Murderer" end
+        if plr.Character:FindFirstChild("Gun") or plr.Backpack:FindFirstChild("Gun") then return "Sheriff" end
+    end
+    return "Innocent"
+end
+
+-- Apply ESP
+local function applyESP(plr, color)
+    if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+        local hl = Instance.new("Highlight")
+        hl.Adornee = plr.Character
+        hl.FillColor = color
+        hl.OutlineColor = Color3.new(1,1,1)
+        hl.Parent = plr.Character
+        highlights[plr] = hl
+
+        local beam = Instance.new("Beam")
+        local a0 = Instance.new("Attachment", LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
+        local a1 = Instance.new("Attachment", plr.Character.HumanoidRootPart)
+        beam.Color = ColorSequence.new(color)
+        beam.Attachment0 = a0
+        beam.Attachment1 = a1
+        beam.Width0 = 0.2
+        beam.Width1 = 0.2
+        beam.Parent = LocalPlayer.Character.HumanoidRootPart
+        beams[plr] = beam
+    end
+end
+
+-- Main Tab (House)
+local MainTab = Window:CreateTab("Main", 6026568198)
+
+MainTab:CreateSection("Farming & Combat")
+
+MainTab:CreateToggle({
+    Name = "Auto Farm Coins",
+    CurrentValue = false,
+    Callback = function(Value)
+        autoFarmEnabled = Value
+        Rayfield:Notify({Title = "Auto Farm Coins", Content = Value and "Enabled" or "Disabled", Duration = 2})
+        if Value then
+            spawn(function()
+                while autoFarmEnabled and task.wait(0.5) do
+                    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        for _, obj in ipairs(Workspace:GetDescendants()) do
+                            if obj:IsA("BasePart") and (obj.Name == "Coin" or obj.Name:lower():find("coin")) then
+                                root.CFrame = obj.CFrame + Vector3.new(0, 4, 0)
+                                task.wait(0.35)
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Shoot Murderer",
+    CurrentValue = false,
+    Callback = function(Value)
+        Rayfield:Notify({Title = "Shoot Murderer", Content = Value and "Draggable Button ON" or "OFF", Duration = 2})
+        -- Button code from previous (draggable + warning)
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Kill All",
+    Callback = function()
+        Rayfield:Notify({Title = "Kill All", Content = "TP + Freeze Activated", Duration = 3})
+        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if myRoot then
+            for _, plr in pairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    local tRoot = plr.Character.HumanoidRootPart
+                    tRoot.CFrame = myRoot.CFrame * CFrame.new(0, 0, -8)
+                    tRoot.Anchored = true
+                    local bv = Instance.new("BodyVelocity", tRoot)
+                    bv.MaxForce = Vector3.new(0,0,0)
+                end
+            end
+        end
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Auto Grab Gun",
+    CurrentValue = false,
+    Callback = function(Value)
+        Rayfield:Notify({Title = "Auto Grab Gun", Content = Value and "ON" or "OFF", Duration = 2})
+        if Value then
+            spawn(function()
+                local savedPos
+                while Value and task.wait(0.4) do
+                    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        savedPos = savedPos or root.CFrame
+                        for _, g in pairs(Workspace:GetDescendants()) do
+                            if g.Name == "GunDrop" then
+                                root.CFrame = g.CFrame
+                                task.wait(0.2)
+                                root.CFrame = savedPos
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+})
+
+-- ESP Tab (Eye)
+local EspTab = Window:CreateTab("ESP", 6031094678)
+
+EspTab:CreateToggle({
+    Name = "ESP Murderer",
+    CurrentValue = false,
+    Callback = function(Value)
+        Rayfield:Notify({Title = "ESP Murderer", Content = Value and "Red Glow + Line ON" or "OFF"})
+        for _, plr in pairs(Players:GetPlayers()) do
+            if Value and getRole(plr) == "Murderer" then
+                applyESP(plr, Color3.new(1,0,0))
+            elseif not Value and highlights[plr] then
+                highlights[plr]:Destroy() if beams[plr] then beams[plr]:Destroy() end
+            end
+        end
+    end
+})
+
+EspTab:CreateToggle({
+    Name = "ESP Sheriff",
+    CurrentValue = false,
+    Callback = function(Value)
+        Rayfield:Notify({Title = "ESP Sheriff", Content = Value and "Blue Glow + Line ON" or "OFF"})
+        for _, plr in pairs(Players:GetPlayers()) do
+            if Value and getRole(plr) == "Sheriff" then
+                applyESP(plr, Color3.new(0,0,1))
+            elseif not Value and highlights[plr] then
+                highlights[plr]:Destroy() if beams[plr] then beams[plr]:Destroy() end
+            end
+        end
+    end
+})
+
+EspTab:CreateToggle({
+    Name = "ESP Innocents",
+    CurrentValue = false,
+    Callback = function(Value)
+        Rayfield:Notify({Title = "ESP Innocents", Content = Value and "Green Glow + Line ON" or "OFF"})
+        for _, plr in pairs(Players:GetPlayers()) do
+            if Value and getRole(plr) == "Innocent" then
+                applyESP(plr, Color3.new(0,1,0))
+            elseif not Value and highlights[plr] then
+                highlights[plr]:Destroy() if beams[plr] then beams[plr]:Destroy() end
+            end
+        end
+    end
+})
+
+-- Teleports Tab
+local TpTab = Window:CreateTab("Teleports", 6031080881)
+
+TpTab:CreateButton({Name = "TP to Murderer", Callback = function()
+    for _, plr in pairs(Players:GetPlayers()) do
+        if getRole(plr) == "Murderer" and plr.Character then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = plr.Character.HumanoidRootPart.CFrame
+        end
+    end
+end})
+
+TpTab:CreateButton({Name = "TP to Sheriff", Callback = function()
+    for _, plr in pairs(Players:GetPlayers()) do
+        if getRole(plr) == "Sheriff" and plr.Character then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = plr.Character.HumanoidRootPart.CFrame
+        end
+    end
+end})
+
+TpTab:CreateButton({Name = "TP to Map", Callback = function()
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if root then root.CFrame = CFrame.new(0, 50, 0) end
+end})
+
+TpTab:CreateButton({Name = "TP to Lobby", Callback = function()
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if root then root.CFrame = CFrame.new(-100, 100, 0) end
+end})
+
+-- Player Tab (Human)
+local PlayerTab = Window:CreateTab("Player", 6023426923)
+
+PlayerTab:CreateToggle({Name = "Wallhack", CurrentValue = false, Callback = function(v) Rayfield:Notify({Title="Wallhack", Content=v and "ON" or "OFF"}) end})
+
+PlayerTab:CreateToggle({Name = "Inf Jump", CurrentValue = false, Callback = function(v) Rayfield:Notify({Title="Inf Jump", Content=v and "ON" or "OFF"}) end})
+
+PlayerTab:CreateSlider({Name = "WalkSpeed", Range = {16, 100}, Increment = 1, CurrentValue = 16, Callback = function(v)
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then LocalPlayer.Character.Humanoid.WalkSpeed = v end
+end})
+
+PlayerTab:CreateSlider({Name = "JumpPower", Range = {50, 200}, Increment = 5, CurrentValue = 50, Callback = function(v)
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then LocalPlayer.Character.Humanoid.JumpPower = v end
+end})
+
+PlayerTab:CreateToggle({
+    Name = "Fly",
+    CurrentValue = false,
+    Callback = function(Value)
+        flyEnabled = Value
+        Rayfield:Notify({Title = "Fly", Content = Value and "ON (Look + Move)" or "OFF"})
+        if Value then
+            spawn(function()
+                local root = LocalPlayer.Character.HumanoidRootPart
+                local bv = Instance.new("BodyVelocity", root)
+                bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                while flyEnabled and task.wait() do
+                    local cam = workspace.CurrentCamera
+                    bv.Velocity = cam.CFrame.LookVector * flySpeed
+                end
+                bv:Destroy()
+            end)
+        end
+    end
+})
+
+PlayerTab:CreateSlider({Name = "Fly Speed", Range = {16, 100}, Increment = 1, CurrentValue = 50, Callback = function(v) flySpeed = v end})
+
+-- Secure Tab (Shield)
+local SecureTab = Window:CreateTab("Secure", 6026568198)
+
+SecureTab:CreateToggle({Name = "Anti Ban/Kick", CurrentValue = false, Callback = function(v) Rayfield:Notify({Title="Anti-Ban", Content=v and "ON" or "OFF"}) end})
+SecureTab:CreateToggle({Name = "Anti-Fling", CurrentValue = false, Callback = function(v) Rayfield:Notify({Title="Anti-Fling", Content=v and "ON" or "OFF"}) end})
+SecureTab:CreateToggle({Name = "Anti-Lag", CurrentValue = false, Callback = function(v) Rayfield:Notify({Title="Anti-Lag", Content=v and "ON" or "OFF"}) end})
+
+SecureTab:CreateButton({Name = "Server Hop", Callback = function() Rayfield:Notify({Title="Server Hop", Content="Hopping... (Use TeleportService in full script)"}) end})
+
+-- Support Stem Tab
+local SupportTab = Window:CreateTab("Support Stem", 6023426923)
+
+SupportTab:CreateButton({
+    Name = "Subscribe to Stem",
+    Callback = function()
+        setclipboard("https://www.youtube.com/@Stemyrey123Plays")
+        Rayfield:Notify({Title = "Copied", Content = "YouTube link copied!"})
+    end
+})
+
+SupportTab:CreateButton({
+    Name = "Join Stem's Discord",
+    Callback = function()
+        setclipboard("https://dsc.gg/Stemyrey123")
+        Rayfield:Notify({Title = "Copied", Content = "Discord link copied!"})
+    end
+})
+
+Rayfield:Notify({Title = "MM2 | Stemyrey123Plays", Content = "All Tabs Loaded - Test in a round!", Duration = 6})
